@@ -45,6 +45,19 @@ bool SongStore::kmpMatch(const std::string& text, const std::string& pattern) {
     }
 
     const std::vector<int> next = buildNext(pattern);
+    return kmpMatch(text, pattern, next);
+}
+
+bool SongStore::kmpMatch(const std::string& text,
+                         const std::string& pattern,
+                         const std::vector<int>& next) {
+    if (pattern.empty()) {
+        return true;
+    }
+    if (text.size() < pattern.size()) {
+        return false;
+    }
+
     std::size_t matched = 0; // 当前已匹配的模式串长度
     for (std::size_t i = 0; i < text.size(); ++i) {
         while (matched > 0 && text[i] != pattern[matched]) {
@@ -240,8 +253,10 @@ std::vector<Song*> SongStore::findBySinger(const std::string& singer) const {
     if (singer.empty()) {
         return result;
     }
+    // 同一关键词对整个曲库只需构造一次 next 数组。
+    const std::vector<int> next = buildNext(singer);
     for (std::size_t i = 0; i < songs_.size(); ++i) {
-        if (kmpMatch(songs_[i]->singer, singer)) {
+        if (kmpMatch(songs_[i]->singer, singer, next)) {
             result.push_back(songs_[i]);
         }
     }
@@ -253,10 +268,12 @@ std::vector<Song*> SongStore::searchByKeyword(const std::string& keyword) const 
     if (keyword.empty()) {
         return result;
     }
+    // 同一关键词对整个曲库只需构造一次 next 数组。
+    const std::vector<int> next = buildNext(keyword);
     for (std::size_t i = 0; i < songs_.size(); ++i) {
         Song* song = songs_[i];
-        if (kmpMatch(song->name, keyword) ||
-            kmpMatch(song->singer, keyword)) {
+        if (kmpMatch(song->name, keyword, next) ||
+            kmpMatch(song->singer, keyword, next)) {
             result.push_back(song);
         }
     }
