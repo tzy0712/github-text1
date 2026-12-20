@@ -1,36 +1,65 @@
 #include "min_heap.h"
-
-#include <iostream>
-
-// TODO: 由刘国超实现（容量 10 的索引最小堆）。
-// 当前文件为可编译桩实现。
+#include <algorithm>
 
 namespace {
-void printStub(const char* functionName) {
-    std::cout << "[Stub] " << functionName << " 未实现\n";
+// a 比 b 差返回 true
+bool worseThan(const Song* a, const Song* b) {
+    if (a->heat != b->heat)
+        return a->heat < b->heat;
+    if (a->plays != b->plays)
+        return a->plays < b->plays;
+    return a->name > b->name;
 }
-} // namespace
+}
 
-// TODO: 由刘国超实现
 void MinHeap::updateTop10(Song* song) {
-    (void)song;
-    printStub("MinHeap::updateTop10");
+    if (!song) return;
+    const int MAX_CAP = 10;
+    if (heap.size() < MAX_CAP) {
+        heap.push_back(song);
+        int i = static_cast<int>(heap.size()) - 1;
+        while (i > 0) {
+            int p = (i - 1) / 2;
+            if (!worseThan(heap[i], heap[p])) break;
+            std::swap(heap[i], heap[p]);
+            i = p;
+        }
+    } else {
+        if (worseThan(heap[0], song)) {
+            heap[0] = song;
+            int i = 0;
+            int n = static_cast<int>(heap.size());
+            while (true) {
+                int l = i * 2 + 1;
+                int r = i * 2 + 2;
+                int best = i;
+                if (l < n && worseThan(heap[best], heap[l])) best = l;
+                if (r < n && worseThan(heap[best], heap[r])) best = r;
+                if (best == i) break;
+                std::swap(heap[i], heap[best]);
+                i = best;
+            }
+        }
+    }
 }
 
-// TODO: 由刘国超实现
 void MinHeap::rebuild(const std::vector<Song*>& allSongs) {
-    (void)allSongs;
-    printStub("MinHeap::rebuild");
+    heap.clear();
+    for (Song* s : allSongs) {
+        updateTop10(s);
+    }
 }
 
-// TODO: 由刘国超实现
 std::vector<Song*> MinHeap::getSortedTop10() const {
-    printStub("MinHeap::getSortedTop10");
-    return {};
+    auto res = heap;
+    std::sort(res.begin(), res.end(), [](const Song* a, const Song* b) {
+        if (a->heat != b->heat) return a->heat > b->heat;
+        if (a->plays != b->plays) return a->plays > b->plays;
+        return a->name < b->name;
+    });
+    return res;
 }
 
-// TODO: 由刘国超实现
 int MinHeap::getSize() const {
-    printStub("MinHeap::getSize");
-    return 0;
+    return static_cast<int>(heap.size());
 }
