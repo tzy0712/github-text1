@@ -12,4 +12,6 @@ public:
     void rebuild(const std::vector<Song*>& allSongs);
     std::vector<Song*> getSortedTop10() const;
     int getSize() const;
+private:
+    std::vector<Song*> heap;
 };
