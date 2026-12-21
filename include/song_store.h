@@ -31,6 +31,9 @@ private:
     // 手写 KMP（不依赖标准库的字符串查找）。
     static std::vector<int> buildNext(const std::string& pattern);
     static bool kmpMatch(const std::string& text, const std::string& pattern);
+    static bool kmpMatch(const std::string& text,
+                         const std::string& pattern,
+                         const std::vector<int>& next);
 
     // 手写链地址法哈希表。
     static std::size_t hashName(const std::string& name, std::size_t bucketCount);
