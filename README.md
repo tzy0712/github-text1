@@ -2,7 +2,7 @@
 
 一个基于终端命令行的音乐管理课程项目，支持歌曲录入、播放计数、评分、热度 Top 10、KMP 模糊搜索、按歌手筛选、外部播放器联动，以及 `songs.txt` 文件持久化。
 
-当前 `main` 是并行开发的初始基线：项目脚手架和童中延负责的 CLI 模块已完成，其他 4 个业务模块先以**可编译桩实现（Stub）**提供，调用时会输出 `[Stub] xxx 未实现` 并返回默认值。组员按分支流程替换自己文件中的桩实现即可，不需要改动其他模块。
+当前 `main` 已完成**全模块集成**：CLI 总控、哈希存储与 KMP 搜索、Top 10 索引最小堆、热度/评分业务与 `songs.txt` 持久化、终端展示与 15 首预设数据均已实现并接入同一个可执行程序。项目已通过 CMake Release 编译、`ctest` 和退出重启读档联调。
 
 ## 目录结构
 
@@ -21,12 +21,14 @@
 ├── src/
 │   ├── main.cpp            # 童中延：主入口与生命周期管理
 │   ├── cli.cpp             # 童中延：CLI 解析、播放联动、指令分发
-│   ├── song_store.cpp      # 高梓皓：待实现
-│   ├── min_heap.cpp        # 刘国超：待实现
-│   ├── music_service.cpp   # 王彦迪：待实现
-│   └── display.cpp         # 李逸航：待实现
+│   ├── song_store.cpp      # 高梓皓：哈希存储与 KMP 搜索实现
+│   ├── min_heap.cpp        # 刘国超：Top 10 索引最小堆实现
+│   ├── music_service.cpp   # 王彦迪：业务规则与 songs.txt 持久化
+│   └── display.cpp         # 李逸航：终端表格与 15 首预设数据
+├── docs/
+│   └── liyihang/           # 展示模块报告素材、截图与运行样例
 └── tests/
-    └── test_cli.cpp        # 童中延：CLI 独立测试
+    └── test_cli.cpp        # 童中延：CLI 独立测试（19 项断言）
 ```
 
 `build/` 是构建产物目录，`songs.txt` 是运行时数据文件，二者均已加入 `.gitignore`，不要提交。
@@ -49,11 +51,11 @@
 4. `MusicService` 的增、播、评、绑操作由业务层负责自动保存；`MinHeap` 的堆序由堆模块负责；`Display` 只做展示，不直接改业务数据；`SongStore` 不越权维护堆。
 5. 提交前至少保证整个工程可编译，`test_cli` 通过。
 
-## Git 分支开发流程（4 位组员必读）
+## Git 协作与分支流程（后续改动沿用）
 
-远程仓库：`https://github.com/tzy0712/github-text1.git`。`main` 是只读基线分支，**严禁任何组员直接 `git push origin main`**；所有业务实现都必须走功能分支和 PR。
+远程仓库：`https://github.com/tzy0712/github-text1.git`。`main` 是稳定主线，**严禁直接 `git push origin main`**；全模块集成后的后续修复或增强，仍须走功能分支和 PR。
 
-4 位组员的分支与实现文件：
+成员分工与固定分支：
 
 | 成员 | 固定分支 | 对应实现文件 |
 | --- | --- | --- |
@@ -62,7 +64,7 @@
 | 王彦迪 | `feat/service-wyd` | `src/music_service.cpp`（需要时可补自己 header 的私有成员） |
 | 李逸航 | `feat/display-lyh` | `src/display.cpp`（需要时可补自己 header 的私有成员） |
 
-统一流程：**`git clone` → 基于最新 `main` 切 `feat/xxx` 分支 → 只实现对应 `src/*.cpp` → 本地跑测试 → 推送功能分支 → 提 PR 合入 `main`**。以高梓皓为例：
+统一流程：**`git clone` → 基于最新 `main` 切 `feat/xxx` 分支 → 只修改自己负责的文件 → 本地跑测试 → 推送功能分支 → 提 PR 合入 `main`**。以高梓皓为例：
 
 ```powershell
 # 1. 克隆仓库（只需一次）
@@ -78,7 +80,7 @@ git switch -c feat/store-gzh
 #    ... 实现 src/song_store.cpp ...
 
 # 4. 在仓库根目录编译并跑测试
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake -S . -B build
 cmake --build build --config Release
 ctest --test-dir build -C Release --output-on-failure
 
@@ -100,41 +102,69 @@ PR 合入前检查：
 
 ## 编译与运行
 
-环境要求：C++17 编译器、CMake 3.16 及以上。Windows 下 CMake 会自动链接 `shell32`（供 `ShellExecuteA` 使用）。
+### 环境要求
+
+- Windows（本次验收使用 Visual Studio 18 2026 生成器、CMake 4.1.2、MSVC 19.50）
+- C++17 编译器
+- CMake 3.16 及以上
+- Windows 下 `CMakeLists.txt` 会自动链接 `shell32`（`ShellExecuteA`/`ShellExecuteW` 需要）
+
+### Windows + Visual Studio（推荐，本次验收方式）
+
+在仓库根目录执行：
 
 ```powershell
-# 配置并编译（在仓库根目录执行）
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+# 1. 配置工程
+# 使用 Visual Studio 2022 时可显式指定：cmake -S . -B build -G "Visual Studio 17 2022" -A x64
+cmake -S . -B build
+
+# 2. 编译 Release（追加 --clean-first 可强制全量重编）
 cmake --build build --config Release
 
-# 运行主程序（在仓库根目录执行，songs.txt 会生成/读取于当前目录）
-.\build\music_manager.exe
-# Visual Studio 多配置生成器下可能是：
-# .\build\Release\music_manager.exe
+# 3. 运行主程序（songs.txt 从当前工作目录读取/生成，建议在仓库根目录执行）
+.\build\Release\music_manager.exe
 
-# 运行 CLI 单元测试
+# 4. 运行 CLI 测试
 ctest --test-dir build -C Release --output-on-failure
-# 也可以直接运行：
-.\build\test_cli.exe
+.\build\Release\test_cli.exe
 ```
 
-如果本机暂时没有 CMake，也可以用 MinGW g++ 做等价编译（PowerShell，Windows 需要 `-lshell32`）：
+- 主程序：`build\Release\music_manager.exe`
+- CLI 测试程序：`build\Release\test_cli.exe`
+- 当前 `test_cli` 共 19 项断言，`ctest` 注册 1 个测试目标。
+- 最新集成验收结果：Release 编译 0 warning / 0 error，`ctest` 1/1 通过，`test_cli` 19/19 通过。
+- 需要从干净状态重编时使用：`cmake --build build --config Release --clean-first`。
+
+### MinGW / Ninja 等单配置生成器
+
+使用独立的构建目录，并在配置时指定 `Release`：
 
 ```powershell
-New-Item -ItemType Directory -Force build | Out-Null
+cmake -S . -B cmake-build-release -DCMAKE_BUILD_TYPE=Release
+cmake --build cmake-build-release
+.\cmake-build-release\music_manager.exe
+ctest --test-dir cmake-build-release --output-on-failure
+```
+
+### 不用 CMake 的 g++ 备用方式（Windows/MinGW）
+
+```powershell
+New-Item -ItemType Directory -Force build\gpp | Out-Null
 
 g++ -std=c++17 -Wall -Wextra -Iinclude `
   src/main.cpp src/cli.cpp src/song_store.cpp src/min_heap.cpp `
   src/music_service.cpp src/display.cpp `
-  -o build/music_manager.exe -lshell32
+  -o build\gpp\music_manager.exe -lshell32
 
 g++ -std=c++17 -Wall -Wextra -Iinclude `
   tests/test_cli.cpp src/cli.cpp src/song_store.cpp src/min_heap.cpp `
   src/music_service.cpp src/display.cpp `
-  -o build/test_cli.exe -lshell32
+  -o build\gpp\test_cli.exe -lshell32
 
-.\build\test_cli.exe
+.\build\gpp\test_cli.exe
 ```
+
+Linux/macOS 使用 g++ 时去掉 `-lshell32`。
 
 Windows 下 `main()` 启动时会调用 `SetConsoleOutputCP(CP_UTF8)` 和 `SetConsoleCP(CP_UTF8)`，中文歌名、歌手和本地路径按 UTF-8 处理。命令行中带空格的参数请使用双引号包裹，例如：
 
@@ -163,7 +193,7 @@ add "晴 天" "周 杰伦" "D:\music\my song.mp3"
 
 ## 附录：并行开发需确认的 6 项实现细节（已固化）
 
-以下 6 项已写入 `main` 初始基线，组员 clone 后直接按此实现；如确需调整，先在群里提出，经全组确认后由组长统一更新 README 和相关代码，不要个人擅自改变口径。
+以下 6 项已固化到当前实现，全组已按此完成集成；后续维护如确需调整，先在群里提出，经全组确认后由组长统一更新 README 和相关代码，不要个人擅自改变口径。
 
 1. **歌名查重规则**：按完整歌名精确匹配，区分大小写；不做拼音归一化、大小写折叠、全半角转换或首尾空白裁剪。未加引号时空白是参数分隔符；双引号内的空白原样保留。重复歌名由 `SongStore`/`MusicService` 拒绝，并返回失败原因。
 2. **允许重复评分**：不维护“用户”身份，同一首歌可以被重复评分；每次合法 `rateMusic` 都执行 `totalScore += score`、`rateCount += 1`，再刷新 `avgScore` 与 `heat`。评分范围为 1.0～10.0，CLI 和业务层都要校验，非数字、NaN、Inf 及越界值直接拒绝。
@@ -176,7 +206,7 @@ add "晴 天" "周 杰伦" "D:\music\my song.mp3"
 
    `url` 可为空，行尾仍保留最后一个 `|`；`avgScore`、`heat` 是由统计字段计算出的派生值，`heapIndex` 是运行时状态，三者均不写入文件。加载时由业务层根据 `plays/totalScore/rateCount` 重算 `avgScore` 和 `heat`（`rateCount == 0` 时 `avgScore = 0`），再由 `heap.rebuild` 重建 Top 10 堆。字段内容不做转义，因此约定歌名、歌手和链接中不包含 `|` 或换行。读取时忽略空行、兼容 CRLF；字段数不为 6、数值字段无法解析/非有限/为负、歌名或歌手为空的行整行跳过，继续读取其余行；重复歌名保留先读到的一条；文件无法打开时 `loadFromFile` 返回 `false`；文件成功打开但存在坏行时，跳过坏行、保留可解析的歌曲并返回 `true`。修改成功后业务层自动写回该文件。
 5. **`init` 重复执行**：逐个调用 `service.addMusic` 处理 15 首预设歌曲；若返回失败（通常表示歌名已存在），跳过该首，不执行它后续的 `playMusic`/`rateMusic`，不中断其余预设；已存在歌曲的播放次数、评分和链接保持不变。重复执行 `init` 结果幂等。
-6. **4 位组员的分支开发流程**：统一执行“`git clone` → 切 `feat/xxx` 分支 → 只实现对应 `src/*.cpp` → 本地编译并跑测试 → 推送功能分支 → 提 PR 合入 `main`”；分支名和完整命令见“Git 分支开发流程”一节，严禁直接 push `main`。
+6. **4 位组员的分支开发流程**：统一执行“`git clone` → 切 `feat/xxx` 分支 → 只修改自己负责的文件 → 本地编译并跑测试 → 推送功能分支 → 提 PR 合入 `main`”；全模块集成后的后续改动仍沿用该流程，分支名和完整命令见“Git 协作与分支流程”一节，严禁直接 push `main`。
 
 补充约定：`mute` 状态由 `main.cpp` 维护。`isMuted` 是主循环中的局部布尔状态，初始为 `false`，只由 `mute`/`unmute` 修改；不写入 `songs.txt`，程序重启后恢复为非静音。静音只影响 `play` 是否调用 `openMediaUrl`，不影响播放计数、热度和 Top 10 更新；`display.printPlayResult(song, false)` 仍会调用。
 
